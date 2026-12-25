@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>匹克球車輪戰輪盤抽籤</title>
+<meta name="claude:search" content="8人匹克球車輪戰工具：先用彩色輪盤轉盤逐一抽籤，把8位選手分進A、B兩組，再自動排出每組4人的三角內循環雙打賽程，每一輪用三角形圖畫出誰和誰搭檔。可以輸入比分、看個人積分排名，最後排出兩組交叉決賽。藍色球場配螢光黃球的配色，像抽獎轉盤與賽程表的結合。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f3f6ff,#0b1330);--card:light-dark(#fff,#15204a);--ink:light-dark(#0f1a3d,#eef2ff);--mut:light-dark(#4b5781,#a9b4dc);--line:light-dark(#d6ddf2,#2a3a72);--court:#2456c8;--ball:#d9f23a;--a:#ff6b35;--b:#14a394}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans TC",system-ui,-apple-system,"PingFang TC",sans-serif;overflow-x:clip}
+header{background:var(--court);color:#fff;padding:22px 16px 18px;position:relative;overflow:hidden}
+header::after{content:"";position:absolute;right:-60px;top:-60px;width:220px;height:220px;border-radius:50%;background:var(--ball);opacity:.9;box-shadow:inset -18px -18px 0 rgba(0,0,0,.08)}
+.wrap{max-width:1000px;margin:0 auto;padding:0 16px}
+header .wrap{position:relative;z-index:1;padding:0}
+h1{font-size:clamp(26px,6vw,42px);line-height:1.08;margin:0 0 6px;font-weight:900}
+header p{margin:0;opacity:.9}
+nav{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+nav button{background:rgba(255,255,255,.14);color:#fff;border:0;border-radius:999px;padding:8px 14px;font:inherit;font-size:14px;min-height:40px}
+nav button[aria-current=true]{background:var(--ball);color:#13204a;font-weight:700}
+nav button:disabled{opacity:.45}
+main{padding:20px 0 48px}
+section{display:none}section.on{display:block}
+h2{font-size:22px;margin:0 0 10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:16px}
+.names{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+@media(min-width:700px){.names{grid-template-columns:repeat(4,minmax(0,1fr))}}
+label{font-size:13px;color:var(--mut);display:block}
+input{font:inherit;font-size:16px;width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:transparent;color:var(--ink);min-height:44px}
+input:focus-visible,button:focus-visible{outline:3px solid var(--ball);outline-offset:2px}
+.btn{font:inherit;font-weight:700;border:0;border-radius:12px;padding:12px 18px;min-height:48px;background:var(--court);color:#fff;cursor:pointer}
+.btn.y{background:var(--ball);color:#13204a}
+.btn.g{background:transparent;color:var(--ink);border:1px solid var(--line);font-weight:500}
+.btn:disabled{opacity:.45;cursor:default}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.note{font-size:14px;color:var(--mut)}
+.drawgrid{display:grid;gap:18px}
+@media(min-width:820px){.drawgrid{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);align-items:start}}
+.wheelbox{position:relative;width:min(92vw,440px);margin:0 auto}
+.wheelbox canvas{width:100%;height:auto;display:block;filter:drop-shadow(0 10px 18px rgba(15,26,61,.25))}
+.pointer{position:absolute;left:50%;top:-6px;transform:translateX(-50%);width:0;height:0;border-left:18px solid transparent;border-right:18px solid transparent;border-top:34px solid var(--a);filter:drop-shadow(0 3px 2px rgba(0,0,0,.3));z-index:2}
+.next{text-align:center;margin:12px 0;font-size:17px}
+.next b{padding:2px 10px;border-radius:999px;color:#fff}
+.ga{background:var(--a)}.gb{background:var(--b)}
+.groups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.grp{border-radius:14px;padding:12px;border:2px solid}
+.grp.A{border-color:var(--a)}.grp.B{border-color:var(--b)}
+.grp h3{margin:0 0 8px;font-size:18px}
+.slot{display:flex;align-items:center;gap:8px;min-height:44px;border-radius:10px;padding:6px 10px;margin-bottom:6px;background:light-dark(#f1f4fc,#0f1940);width:100%;border:0;font:inherit;color:var(--ink);text-align:start}
+.slot i{font-style:normal;font-size:12px;color:var(--mut);width:2.6em;flex:none}
+.slot.empty{color:var(--mut);border:1px dashed var(--line);background:transparent}
+.slot.sel{outline:3px solid var(--ball)}
+.slot.pop{animation:pop .6s ease}
+@keyframes pop{0%{transform:scale(.7);opacity:0}60%{transform:scale(1.06)}100%{transform:scale(1);opacity:1}}
+.overlay{position:fixed;inset:0;background:rgba(8,14,40,.62);display:none;align-items:center;justify-content:center;z-index:10;padding:16px}
+.overlay.on{display:flex}
+.reveal{background:var(--card);border-radius:22px;padding:26px 22px;text-align:center;max-width:360px;width:100%;animation:pop .45s ease}
+.reveal .nm{font-size:clamp(36px,11vw,54px);font-weight:900;line-height:1.1;margin:8px 0}
+.reveal .to{font-size:18px;margin-bottom:18px}
+.match{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.match:first-of-type{border-top:0}
+.team{font-weight:700;font-size:15px}
+.team.r{text-align:end}
+.sc{display:flex;gap:4px;align-items:center}
+.sc input{width:56px;text-align:center;padding:8px 4px}
+.rnd{font-size:13px;color:var(--mut);margin:14px 0 2px;font-weight:700}
+.courts{display:grid;gap:14px}
+@media(min-width:820px){.courts{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.tris{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:4px 0 8px}
+.tris figure{margin:0;text-align:center}
+.tris svg{width:100%;height:auto;display:block}
+.tris figcaption{font-size:13px;color:var(--mut);font-weight:700}
+.tris text{font:700 15px "Noto Sans TC",sans-serif;fill:var(--ink);text-anchor:middle}
+.tris .bg{stroke:var(--line);stroke-width:3;fill:none}
+.ctag{display:inline-block;color:#fff;border-radius:8px;padding:2px 10px;font-size:14px;font-weight:700;margin-right:6px}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{padding:8px 6px;text-align:center;border-bottom:1px solid var(--line)}
+th{font-size:13px;color:var(--mut);font-weight:500}
+td:nth-child(2){text-align:start;font-weight:700}
+tr.top td:first-child{color:var(--court);font-weight:900}
+.how{border-left:6px solid var(--ball);background:var(--card);border-radius:12px;padding:14px 16px;margin-bottom:16px}
+.how p{margin:6px 0}
+.pill{display:inline-block;border-radius:999px;padding:1px 8px;font-size:12px;background:var(--ball);color:#13204a;font-weight:700;margin-left:6px}
+@media(prefers-reduced-motion:reduce){.slot.pop,.reveal{animation:none}}
+@media(max-width:600px){table{font-size:13px}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+<h1>匹克球車輪戰</h1>
+<p>8人 · 輪盤抽籤分兩組 · 三角內循環</p>
+<nav id="nav">
+<button data-p="setup">① 名單</button>
+<button data-p="draw">② 輪盤抽籤</button>
+<button data-p="play">③ 賽程積分</button>
+</nav>
+</div></header>
+
+<main class="wrap">
+
+<section id="p-setup">
+<div class="card">
+<h2>輸入8位選手</h2>
+<p class="note">預設是範例名字，直接改成今天來打的球友。</p>
+<div class="names" id="names"></div>
+<div class="row" style="margin-top:14px">
+<button class="btn y" id="go">開始抽籤 →</button>
+<button class="btn g" id="clear">清空名字</button>
+</div>
+</div>
+<div class="how" id="how1"></div>
+</section>
+
+<section id="p-draw">
+<div class="drawgrid">
+<div class="card">
+<div class="wheelbox"><div class="pointer"></div><canvas id="wheel" width="880" height="880" aria-label="抽籤輪盤"></canvas></div>
+<div class="next" id="next"></div>
+<div class="row" style="justify-content:center">
+<button class="btn y" id="spin">轉輪盤！</button>
+<button class="btn g" id="fast">一鍵抽完</button>
+<button class="btn g" id="snd">音效：開</button>
+</div>
+</div>
+<div>
+<div class="card">
+<h2>分組結果</h2>
+<div class="groups" id="groups"></div>
+<p class="note" id="swapnote">抽完後點兩位選手可以互換位置。</p>
+<div class="row" style="margin-top:8px">
+<button class="btn" id="toplay" disabled>排出三角內循環賽程 →</button>
+<button class="btn g" id="redraw">重新抽籤</button>
+</div>
+</div>
+</div>
+</div>
+</section>
+
+<section id="p-play">
+<div class="how" id="how2"></div>
+<div class="courts" id="courts"></div>
+<div class="courts" id="stand"></div>
+<div class="card" id="finals"></div>
+<div class="row"><button class="btn g" id="reset">清除比分</button><button class="btn g" id="back">回到抽籤</button></div>
+</section>
+
+</main>
+
+<div class="overlay" id="ov"><div class="reveal">
+<div class="note">輪盤抽中</div>
+<div class="nm" id="rnm"></div>
+<div class="to" id="rto"></div>
+<button class="btn y" id="place">放入分組</button>
+</div></div>
+
+<script>
+{
+const $=i=>document.getElementById(i);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const DEF=['阿哲','小雯','大衛','Mia','阿凱','小安','Leo','佳佳'];
+const COL=[['#2456c8','#fff'],['#d9f23a','#13204a'],['#ff6b35','#fff'],['#14a394','#fff'],['#7a5cff','#fff'],['#ffd23f','#13204a'],['#e84a7f','#fff'],['#2b2f6b','#fff']];
+const R=[[[0,1],[2,3]],[[0,2],[1,3]],[[0,3],[1,2]]];
+const G={A:'ga',B:'gb'};
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let S;
+const fresh=()=>({names:DEF.slice(),phase:'setup',left:[],slots:[],sc:{},rot:0,sound:true});
+
+const HOW=`<strong>三角內循環怎麼打</strong>
+<p>輪盤依序把8人抽進A、B兩組（第1位進A組、第2位進B組，輪流放）。每組4人打3場雙打，每場換搭檔：每個人都會和組內另外3人各搭檔一次、各對打兩次，3場繞完一圈就是一個三角循環。</p>
+<p>看三角圖：組內第1位站中間，另外3位站三角形的三個角。每一輪，中間的人和其中一個角搭檔（粗線），另外兩個角搭檔（三角形的一條邊），三輪就把三個角輪完。</p>
+<p>A組在1號場、B組在2號場同時開打，3輪打完。個人排名看勝場，再看得失分差，再看總得分。最後兩組交叉決賽：A組第1＋B組第2 對 B組第1＋A組第2 爭冠軍，第3、4名照同樣方式爭季軍。</p>`;
+$('how1').innerHTML=HOW;$('how2').innerHTML=HOW;
+
+const grpOf=k=>k%2?'B':'A';
+const posOf=k=>(k>>1)+1;
+const group=g=>[0,1,2,3].map(p=>S.slots[p*2+(g==='B'?1:0)]);
+const nm=i=>i==null?'':S.names[i];
+const anyScore=()=>Object.values(S.sc).some(v=>v&&(v[0]!==''||v[1]!==''));
+
+let hot=self.claude?.hot;
+function save(){try{localStorage.setItem('pbw8',JSON.stringify(S))}catch(e){}}
+hot?.snapshot?.(()=>S);
+
+/* ---------- nav ---------- */
+function show(p){
+  S.phase=p;save();
+  for(const s of document.querySelectorAll('main section'))s.classList.toggle('on',s.id==='p-'+p);
+  for(const b of $('nav').children){b.setAttribute('aria-current',b.dataset.p===p);b.disabled=(b.dataset.p==='play'&&S.slots.length<8)||(b.dataset.p==='draw'&&!S.slots.length&&!S.left.length)}
+  if(p==='setup')renderNames();
+  if(p==='draw'){sizeWheel();renderGroups()}
+  if(p==='play')renderPlay();
+  scrollTo({top:0,behavior:reduce?'auto':'smooth'});
+}
+$('nav').onclick=e=>{const b=e.target.closest('button');if(b&&!b.disabled)show(b.dataset.p)};
+
+/* ---------- setup ---------- */
+function renderNames(){
+  $('names').innerHTML=S.names.map((n,i)=>`<div><label for="n${i}">選手 ${i+1}</label><input id="n${i}" maxlength="10" value="${esc(n)}"></div>`).join('');
+}
+$('names').oninput=e=>{const i=+e.target.id.slice(1);S.names[i]=e.target.value;save()};
+$('clear').onclick=()=>{S.names=S.names.map(()=>'');renderNames();save();$('n0').focus()};
+$('go').onclick=()=>{
+  S.names=S.names.map((n,i)=>n.trim()||('選手'+(i+1)));
+  S.left=[0,1,2,3,4,5,6,7];S.slots=[];S.sc={};S.rot=0;
+  show('draw');
+};
+
+/* ---------- wheel ---------- */
+const cv=$('wheel'),cx=cv.getContext('2d');
+let hl=-1;
+function sizeWheel(){const w=Math.round(Math.min(innerWidth*.92,440)*(devicePixelRatio||1));if(cv.width!==w){cv.width=cv.height=w}drawWheel()}
+addEventListener('resize',()=>{if(S.phase==='draw')sizeWheel()});
+function drawWheel(){
+  const W=cv.width,c=W/2,r=c-W*.02,n=S.left.length;
+  cx.clearRect(0,0,W,W);
+  cx.beginPath();cx.arc(c,c,r+W*.012,0,7);cx.fillStyle='#13204a';cx.fill();
+  if(!n){cx.beginPath();cx.arc(c,c,r,0,7);cx.fillStyle='#2456c8';cx.fill();
+    cx.fillStyle='#fff';cx.font=`900 ${W*.07}px "Noto Sans TC",sans-serif`;cx.textAlign='center';cx.textBaseline='middle';cx.fillText('抽籤完成',c,c);return}
+  const s=2*Math.PI/n;
+  for(let i=0;i<n;i++){
+    const a0=S.rot+i*s,col=COL[S.left[i]%8];
+    cx.beginPath();cx.moveTo(c,c);cx.arc(c,c,r,a0,a0+s);cx.closePath();
+    cx.fillStyle=col[0];cx.fill();
+    if(i===hl){cx.fillStyle='rgba(255,255,255,.35)';cx.fill()}
+    cx.strokeStyle='rgba(255,255,255,.7)';cx.lineWidth=W*.006;cx.stroke();
+    cx.save();cx.translate(c,c);cx.rotate(a0+s/2);
+    cx.fillStyle=col[1];cx.textAlign='right';cx.textBaseline='middle';
+    const name=nm(S.left[i]);let fs=W*(n>5?.058:.07);
+    cx.font=`900 ${fs}px "Noto Sans TC",sans-serif`;
+    while(cx.measureText(name).width>r*.62&&fs>10){fs-=2;cx.font=`900 ${fs}px "Noto Sans TC",sans-serif`}
+    cx.fillText(name,r*.9,0);cx.restore();
+  }
+  // pickleball hub
+  const h=W*.11;
+  cx.beginPath();cx.arc(c,c,h,0,7);cx.fillStyle='#d9f23a';cx.fill();cx.lineWidth=W*.008;cx.strokeStyle='#13204a';cx.stroke();
+  cx.fillStyle='rgba(19,32,74,.55)';
+  for(let k=0;k<7;k++){const a=k*2*Math.PI/7+S.rot*.3,d=k?h*.55:0;cx.beginPath();cx.arc(c+Math.cos(a)*d,c+Math.sin(a)*d,h*.12,0,7);cx.fill()}
+}
+function segAt(rot){const n=S.left.length,s=2*Math.PI/n;let a=(-Math.PI/2-rot)%(2*Math.PI);if(a<0)a+=2*Math.PI;return Math.floor(a/s)%n}
+
+/* ---------- sound ---------- */
+let ac;
+function initAudio(){if(!S.sound)return;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(e){ac=null}}
+function beep(f,d,v){if(!S.sound||!ac)return;try{const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=f;o.type='triangle';g.gain.setValueAtTime(v,ac.currentTime);g.gain.exponentialRampToValueAtTime(.0001,ac.currentTime+d);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch(e){}}
+const tick=()=>beep(1400,.04,.12);
+const ding=()=>{beep(880,.18,.2);setTimeout(()=>beep(1320,.3,.2),130)};
+$('snd').onclick=()=>{S.sound=!S.sound;$('snd').textContent='音效：'+(S.sound?'開':'關');if(S.sound)initAudio();save()};
+
+/* ---------- draw ---------- */
+let spinning=false,pick=-1;
+function nextText(){
+  const k=S.slots.length;
+  $('next').innerHTML=k<8?`下一位進入 <b class="${G[grpOf(k)]}">${grpOf(k)}組 第${posOf(k)}位</b>`:'8人都抽完了！';
+  $('spin').disabled=$('fast').disabled=k>=8||spinning;
+}
+function spin(){
+  if(spinning||!S.left.length)return;
+  initAudio();spinning=true;hl=-1;nextText();
+  const n=S.left.length,s=2*Math.PI/n,i=Math.floor(Math.random()*n);
+  let target=-Math.PI/2-(i+.5)*s+(Math.random()-.5)*s*.7;
+  const min=S.rot+2*Math.PI*(10+Math.random()*4);
+  target+=Math.ceil((min-target)/(2*Math.PI))*2*Math.PI;
+  const from=S.rot,dur=5000,t0=performance.now();
+  let last=segAt(from),lt=0;
+  const step=t=>{
+    const p=Math.min(1,(t-t0)/dur),e=1-Math.pow(1-p,4);
+    S.rot=from+(target-from)*e;drawWheel();
+    const sg=segAt(S.rot);if(sg!==last){if(t-lt>60){tick();lt=t}last=sg}
+    if(p<1)requestAnimationFrame(step);else{S.rot%=2*Math.PI;spinning=false;hl=i;drawWheel();reveal(i)}
+  };
+  requestAnimationFrame(step);
+}
+function reveal(i){
+  pick=i;const k=S.slots.length,g=grpOf(k);
+  $('rnm').textContent=nm(S.left[i]);
+  $('rto').innerHTML=`進入 <b class="${G[g]}" style="color:#fff;padding:2px 10px;border-radius:999px">${g}組 第${posOf(k)}位</b>`;
+  $('ov').classList.add('on');ding();$('place').focus();
+}
+function place(){
+  if(pick<0)return;
+  $('ov').classList.remove('on');
+  S.slots.push(S.left[pick]);S.left.splice(pick,1);pick=-1;hl=-1;
+  save();drawWheel();renderGroups(S.slots.length-1);
+}
+$('spin').onclick=spin;$('place').onclick=place;
+$('fast').onclick=()=>{
+  if(spinning)return;
+  const a=S.left.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}
+  S.slots.push(...a);S.left=[];save();drawWheel();renderGroups();
+};
+$('redraw').onclick=()=>{S.left=[0,1,2,3,4,5,6,7];S.slots=[];S.sc={};S.rot=0;sel=null;save();show('draw')};
+$('toplay').onclick=()=>show('play');
+
+let sel=null;
+function renderGroups(popK=-1){
+  $('groups').innerHTML=['A','B'].map(g=>`<div class="grp ${g}"><h3><span class="ctag ${G[g]}">${g}組</span>${g==='A'?'1號場':'2號場'}</h3>${
+    [0,1,2,3].map(p=>{const k=p*2+(g==='B'?1:0),v=S.slots[k];
+      return v==null?`<div class="slot empty"><i>${g}${p+1}</i>待抽</div>`
+      :`<button class="slot${k===popK?' pop':''}${k===sel?' sel':''}" data-k="${k}"><i>${g}${p+1}</i>${esc(nm(v))}</button>`}).join('')
+  }</div>`).join('');
+  const done=S.slots.length===8;
+  $('toplay').disabled=!done;
+  $('swapnote').textContent=!done?'抽完後點兩位選手可以互換位置。':anyScore()?'已經有比分了，要換人請先清除比分。':(sel==null?'想調整就點兩位選手互換位置。':'再點一位選手就會互換。');
+  nextText();
+  for(const b of $('nav').children)if(b.dataset.p==='play')b.disabled=!done;
+}
+$('groups').onclick=e=>{
+  const b=e.target.closest('button.slot');if(!b||S.slots.length<8||anyScore())return;
+  const k=+b.dataset.k;
+  if(sel==null)sel=k;else if(sel===k)sel=null;else{[S.slots[sel],S.slots[k]]=[S.slots[k],S.slots[sel]];sel=null;save()}
+  renderGroups();
+};
+
+/* ---------- play ---------- */
+const val=id=>{const v=S.sc[id];if(!v||v[0]===''||v[1]==='')return null;const a=+v[0],b=+v[1];return a===b?null:[a,b]};
+function stand(g){
+  const P=group(g),rows=P.map(i=>({i,w:0,l:0,pf:0,pa:0}));
+  R.forEach((m,r)=>{const s=val(g+r);if(!s)return;
+    [[m[0],s[0],s[1]],[m[1],s[1],s[0]]].forEach(([t,f,a])=>t.forEach(p=>{const x=rows[p];x.pf+=f;x.pa+=a;f>a?x.w++:x.l++}))});
+  return rows.sort((x,y)=>y.w-x.w||(y.pf-y.pa)-(x.pf-x.pa)||y.pf-x.pf);
+}
+const done6=()=>['A','B'].every(g=>R.every((m,r)=>val(g+r)));
+const scoreBox=id=>{const v=S.sc[id]||['',''];return `<span class="sc"><input id="s-${id}-0" inputmode="numeric" type="number" min="0" max="99" aria-label="左隊得分" value="${esc(v[0])}">:<input id="s-${id}-1" inputmode="numeric" type="number" min="0" max="99" aria-label="右隊得分" value="${esc(v[1])}"></span>`};
+const TP=[[100,118],[100,24],[24,160],[176,160]];
+function tri(P,r,g){
+  const m=R[r],ln=(a,b,c)=>`<line x1="${TP[a][0]}" y1="${TP[a][1]}" x2="${TP[b][0]}" y2="${TP[b][1]}" stroke="${c}" stroke-width="9" stroke-linecap="round"/>`;
+  const lab=k=>{const [x,y]=TP[k],dy=k===1?-16:k===0?30:30;return `<text x="${x}" y="${y+dy}">${esc(nm(P[k]))}</text>`};
+  return `<figure><svg viewBox="-14 -14 228 222" role="img" aria-label="第${r+1}輪：${esc(nm(P[m[0][0]]))}和${esc(nm(P[m[0][1]]))}一隊，${esc(nm(P[m[1][0]]))}和${esc(nm(P[m[1][1]]))}一隊">
+  <polygon class="bg" points="${TP.slice(1).map(p=>p.join(',')).join(' ')}"/>${[1,2,3].map(k=>`<line class="bg" x1="100" y1="118" x2="${TP[k][0]}" y2="${TP[k][1]}"/>`).join('')}
+  ${ln(m[0][0],m[0][1],g==='A'?'#ff6b35':'#14a394')}${ln(m[1][0],m[1][1],'#2456c8')}
+  ${[0,1,2,3].map(k=>`<circle cx="${TP[k][0]}" cy="${TP[k][1]}" r="11" fill="#d9f23a" stroke="#13204a" stroke-width="3"/>`).join('')}${[0,1,2,3].map(lab).join('')}
+  </svg><figcaption>第${r+1}輪</figcaption></figure>`;
+}
+const team=(ids,r)=>`<div class="team${r?' r':''}">${ids.map(i=>esc(nm(i))).join(' ＋ ')}</div>`;
+function renderPlay(){
+  $('courts').innerHTML=['A','B'].map(g=>{const P=group(g);return `<div class="card"><h2><span class="ctag ${G[g]}">${g}組</span>${g==='A'?'1號場':'2號場'}</h2><div class="tris">${R.map((m,r)=>tri(P,r,g)).join('')}</div>${
+    R.map((m,r)=>`<div class="rnd">第${r+1}輪</div><div class="match">${team(m[0].map(p=>P[p]))}${scoreBox(g+r)}${team(m[1].map(p=>P[p]),1)}</div>`).join('')}</div>`}).join('');
+  $('finals').innerHTML=`<h2>交叉決賽<span class="pill" id="fst"></span></h2>
+  <div class="rnd">冠軍戰</div><div class="match"><div class="team" id="f1a"></div>${scoreBox('F1')}<div class="team r" id="f1b"></div></div>
+  <div class="rnd">季軍戰</div><div class="match"><div class="team" id="f2a"></div>${scoreBox('F2')}<div class="team r" id="f2b"></div></div>
+  <p class="note" id="champ"></p>`;
+  upd();
+}
+function upd(){
+  const st={A:stand('A'),B:stand('B')};
+  $('stand').innerHTML=['A','B'].map(g=>`<div class="card"><h2><span class="ctag ${G[g]}">${g}組</span>個人排名</h2><table><thead><tr><th>名次</th><th>選手</th><th>勝</th><th>敗</th><th>得分</th><th>失分</th><th>差</th></tr></thead><tbody>${
+    st[g].map((x,n)=>`<tr class="${n<2?'top':''}"><td>${n+1}</td><td>${esc(nm(x.i))}</td><td>${x.w}</td><td>${x.l}</td><td>${x.pf}</td><td>${x.pa}</td><td>${x.pf-x.pa>0?'+':''}${x.pf-x.pa}</td></tr>`).join('')}</tbody></table></div>`).join('');
+  const ok=done6(),lab=(g,n)=>ok?nm(st[g][n].i):`${g}組第${n+1}`;
+  $('fst').textContent=ok?'名單已確定':'分組賽打完後自動帶入';
+  $('f1a').textContent=lab('A',0)+' ＋ '+lab('B',1);$('f1b').textContent=lab('B',0)+' ＋ '+lab('A',1);
+  $('f2a').textContent=lab('A',2)+' ＋ '+lab('B',3);$('f2b').textContent=lab('B',2)+' ＋ '+lab('A',3);
+  const f=val('F1');
+  $('champ').textContent=ok&&f?`冠軍：${f[0]>f[1]?$('f1a').textContent:$('f1b').textContent}，恭喜！`:'每格輸入比分，平手不計。';
+}
+document.addEventListener('input',e=>{
+  const m=/^s-(\w+)-(\d)$/.exec(e.target.id);if(!m)return;
+  const v=S.sc[m[1]]||['',''];v[+m[2]]=e.target.value;S.sc[m[1]]=v;save();upd();
+});
+$('reset').onclick=()=>{S.sc={};save();renderPlay()};
+$('back').onclick=()=>show('draw');
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&$('ov').classList.contains('on')){e.preventDefault();place()}});
+
+/* ---------- boot ---------- */
+function start(d){
+  let saved=null;try{saved=JSON.parse(localStorage.getItem('pbw8'))}catch(e){}
+  S=Object.assign(fresh(),(d&&d.names)?d:(saved&&saved.names?saved:{}));
+  $('snd').textContent='音效：'+(S.sound?'開':'關');
+  show(S.phase==='play'&&S.slots.length<8?'draw':S.phase);
+  document.fonts?.ready.then(()=>{if(S.phase==='draw')drawWheel()});
+}
+hot?.ready?hot.ready(start):start(hot?.data??{});
+}
+</script>
+</body>
+</html>
